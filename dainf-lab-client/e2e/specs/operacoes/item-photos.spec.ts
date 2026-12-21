@@ -13,37 +13,41 @@ const CORS = {
 // 1x1 PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==', 'base64');
 
-/**
- * Storage falso. O backend devolve a URL assinada como texto puro (não JSON).
- * Conta os uploads (PUT) concluídos: a miniatura aparece antes do upload terminar, então os testes
- * esperam o contador antes de salvar/remover.
- */
 /** CORS com credenciais (a API é chamada com withCredentials): eco da origem. */
 const apiCors = (origin?: string) => ({ ...CORS, 'access-control-allow-origin': origin ?? '*', 'access-control-allow-credentials': 'true' });
 
-async function stubStorage(page: Page, opts: { signedUrlStatus?: number } = {}) {
-  const stats = { signedUrls: 0, puts: 0 };
-  await page.route(/\/api\/items\/storage\/signed-url/, (route) => {
-    const headers = apiCors(route.request().headers()['origin']);
-    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    stats.signedUrls++;
-    if (opts.signedUrlStatus && opts.signedUrlStatus !== 200) {
-      return route.fulfill({ status: opts.signedUrlStatus, headers, contentType: 'text/plain', body: 'erro' });
+/**
+ * Endpoints de imagem da API: POST (upload multipart) devolve a imagem em "temp/",
+ * GET devolve o PNG. Conta uploads concluídos: a miniatura aparece antes do upload
+ * terminar, então os testes esperam o contador antes de salvar/remover.
+ */
+async function stubStorage(page: Page, opts: { status?: number } = {}) {
+  const stats = { reads: 0, uploads: 0 };
+  await page.route(/\/api\/items\/storage\/images/, (route) => {
+    const req = route.request();
+    const headers = apiCors(req.headers()['origin']);
+    const method = req.method();
+    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (opts.status && opts.status !== 200) {
+      return route.fulfill({ status: opts.status, headers, json: { message: 'erro' } });
     }
-    return route.fulfill({ status: 200, headers, contentType: 'text/plain', body: 'http://api.test/upload/objeto.png' });
-  });
-  await page.route('http://api.test/upload/**', (route) => {
-    const method = route.request().method();
-    if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
-    if (method === 'PUT') stats.puts++;
-    return route.fulfill({ status: 200, headers: CORS, contentType: 'image/png', body: method === 'GET' ? PNG : '' });
+    if (method === 'POST') {
+      stats.uploads++;
+      return route.fulfill({
+        status: 201,
+        headers,
+        json: { name: `temp/${stats.uploads}_objeto.png`, bucket: 'item', contentType: 'image/png' },
+      });
+    }
+    stats.reads++;
+    return route.fulfill({ status: 200, headers, contentType: 'image/png', body: PNG });
   });
   return stats;
 }
 
 /** Espera n uploads concluírem e o componente atualizar o valor do formulário. */
-async function uploaded(page: Page, stats: { puts: number }, n: number) {
-  await expect.poll(() => stats.puts).toBe(n);
+async function uploaded(page: Page, stats: { uploads: number }, n: number) {
+  await expect.poll(() => stats.uploads).toBe(n);
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
@@ -87,7 +91,7 @@ test.describe('Itens — fotos', () => {
     const images = api.callsTo('POST', '/items')[0].body.images;
     expect(images.map((i: any) => i.originalName).sort()).toEqual(['frente.png', 'verso.png']);
     expect(images.every((i: any) => i.name.startsWith('temp/') && i.contentType === 'image/png')).toBe(true);
-    expect(stats.signedUrls).toBeGreaterThanOrEqual(2);
+    expect(stats.uploads).toBe(2);
   });
 
   test('o mesmo arquivo enviado duas vezes não duplica a imagem', async ({ page, loginAs }) => {
@@ -130,7 +134,7 @@ test.describe('Itens — fotos', () => {
     expect(api.callsTo('POST', '/items')[0].body.images.map((i: any) => i.originalName)).toEqual(['frente.png']);
   });
 
-  test('editar item carrega as fotos existentes pela URL assinada', async ({ page, loginAs }) => {
+  test('editar item carrega as fotos existentes pela API', async ({ page, loginAs }) => {
     const api = await loginAs('ROLE_ADMIN');
     api.db.seed('items', [
       makeItem(1, { name: 'Capacitor', images: [{ bucket: 'b', contentType: 'image/png', name: 'itens/1/capa.png', originalName: 'capa.png' }] }),
@@ -142,7 +146,7 @@ test.describe('Itens — fotos', () => {
     await crud.openEdit('Capacitor');
 
     await expect(crud.dialog.locator('p-image img[alt="itens/1/capa.png"]')).toBeVisible();
-    expect(stats.signedUrls).toBeGreaterThan(0);
+    expect(stats.reads).toBeGreaterThan(0);
   });
 
   test('falha no envio da foto deveria avisar o usuário', async ({ page, loginAs }) => {
@@ -152,7 +156,7 @@ test.describe('Itens — fotos', () => {
     test.fail(true, 'upload com erro não mostra aviso');
     const api = await loginAs('ROLE_ADMIN');
     api.db.seed('items', []);
-    await stubStorage(page, { signedUrlStatus: 500 });
+    await stubStorage(page, { status: 500 });
     const crud = new CrudPage(page, 'item');
     await crud.goto();
     await crud.openNew();
@@ -168,7 +172,7 @@ test.describe('Itens — fotos', () => {
     api.db.seed('items', [
       makeItem(1, { name: 'Capacitor', images: [{ bucket: 'b', contentType: 'image/png', name: 'itens/1/capa.png', originalName: 'capa.png' }] }),
     ] as any);
-    await stubStorage(page, { signedUrlStatus: 500 });
+    await stubStorage(page, { status: 500 });
     const crud = new CrudPage(page, 'item');
     await crud.goto();
 
