@@ -60,7 +60,7 @@ public class ItemController extends CrudController<Long, Item, ItemDTO, ItemRepo
     @RolesAllowed({UserRole.ADMIN, UserRole.LAB_TECHNICIAN, UserRole.PROFESSOR, UserRole.STUDENT})
     @GetMapping("/storage/images")
     public ResponseEntity<InputStreamResource> getImage(@RequestParam String name) {
-        StoredObject object = storageService.get(IMAGE_FOLDER, StorageKeys.validate(name));
+        StoredObject object = storageService.get(StorageKeys.folderFor(name, IMAGE_FOLDER), name);
         ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(StorageKeys.safeResponseType(object.contentType())))
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())

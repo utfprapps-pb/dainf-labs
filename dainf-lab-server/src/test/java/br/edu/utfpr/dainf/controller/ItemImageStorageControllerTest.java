@@ -49,6 +49,16 @@ class ItemImageStorageControllerTest {
     }
 
     @Test
+    void legacyImageIsReadFromBucketRoot() throws Exception {
+        when(storageService.get(null, "0a001dd51e6c47f891e64bdf479c876a.png"))
+                .thenReturn(new StoredObject(new ByteArrayInputStream(PNG), "image/png", PNG.length));
+
+        mvc.perform(get(URL).param("name", "0a001dd51e6c47f891e64bdf479c876a.png").with(as("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(content().bytes(PNG));
+    }
+
+    @Test
     void readingRequiresAuthentication() throws Exception {
         mvc.perform(get(URL).param("name", "12/foto.png"))
                 .andExpect(status().is(anyOf401or403()));
