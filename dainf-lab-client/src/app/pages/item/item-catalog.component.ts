@@ -121,6 +121,9 @@ export class ItemCatalogComponent implements OnInit, OnDestroy {
     if (this.filterDebounceTimer) {
       clearTimeout(this.filterDebounceTimer);
     }
+    Object.values(this.imageUrls())
+      .filter((url) => url.startsWith('blob:'))
+      .forEach((url) => URL.revokeObjectURL(url));
   }
 
   loadItems() {
@@ -212,8 +215,17 @@ export class ItemCatalogComponent implements OnInit, OnDestroy {
     const key = String(item.id);
     const paths = this.imagePathsByItem[key] || [];
     const nextIndex = (this.imagePathIndexesByItem[key] ?? -1) + 1;
-    this.imageUrls.update((urls) => ({ ...urls, [key]: this.placeholderImage }));
+    this.setImageUrl(key, this.placeholderImage);
     this.tryImagePaths(paths, nextIndex, key);
+  }
+
+  /** Troca a URL da imagem do item, revogando a URL de blob anterior. */
+  private setImageUrl(key: string, url: string) {
+    const previous = this.imageUrls()[key];
+    if (previous && previous !== url && previous.startsWith('blob:')) {
+      URL.revokeObjectURL(previous);
+    }
+    this.imageUrls.update((urls) => ({ ...urls, [key]: url }));
   }
 
   private prefetchImageForItem(item: Item) {
@@ -227,7 +239,7 @@ export class ItemCatalogComponent implements OnInit, OnDestroy {
 
   private tryImagePaths(paths: string[], index: number, key: string) {
     if (index >= paths.length) {
-      this.imageUrls.update((urls) => ({ ...urls, [key]: this.placeholderImage }));
+      this.setImageUrl(key, this.placeholderImage);
       return;
     }
 
@@ -235,14 +247,16 @@ export class ItemCatalogComponent implements OnInit, OnDestroy {
     const path = paths[index];
 
     if (path.startsWith('http')) {
-      this.imageUrls.update((urls) => ({ ...urls, [key]: path }));
+      this.setImageUrl(key, path);
       return;
     }
 
-    this.storageService.getSignedUrl(path, 'GET').subscribe({
-      next: (url) => {
+    // A imagem vem da API autenticada: <img> não manda o token, então baixa o
+    // blob pelo HttpClient e usa uma URL local (revogada ao trocar ou sair).
+    this.storageService.get(path).subscribe({
+      next: (blob) => {
         if (this.imagePathIndexesByItem[key] === index) {
-          this.imageUrls.update((urls) => ({ ...urls, [key]: url }));
+          this.setImageUrl(key, URL.createObjectURL(blob));
         }
       },
       error: () => {
