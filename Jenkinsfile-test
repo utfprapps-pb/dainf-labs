@@ -26,13 +26,13 @@ pipeline {
         MAIL_HOST="smtp.utfpr.edu.br"
         MAIL_PORT=587
 
-        MINIO_CRED = credentials('dainf_labs_minio_id')
-        MINIO_URL="https://minio.app.pb.utfpr.edu.br"
-        MINIO_BUCKET="od46s-test-labs"
-        MINIO_ACCESS_KEY="${MINIO_CRED_USR}"
-        MINIO_SECRET_KEY="${MINIO_CRED_PSW}"
-        MINIO_SECURE=true
-        MINIO_PORT=443
+        // Imagens no RustFS compartilhado (server-config/minio/docker-compose-rustfs.yml), pela rede docker "web".
+        // Credencial = access key/secret key do usuário RustFS com acesso só a este bucket.
+        RUSTFS_CRED = credentials('od46s-test-labs-rustfs-id')
+        RUSTFS_URL="http://rustfs:9000"
+        RUSTFS_BUCKET="od46s-test-labs"
+        RUSTFS_ACCESS_KEY="${RUSTFS_CRED_USR}"
+        RUSTFS_SECRET_KEY="${RUSTFS_CRED_PSW}"
 
         API_HOST_URL="od46s-test-labs-api.app.pb.utfpr.edu.br"
         API_URL="https://od46s-test-labs-api.app.pb.utfpr.edu.br/api"

@@ -320,13 +320,13 @@ test.describe('Itens (gestão) — criar e editar', () => {
     await expect(crud.dialog.getByRole('button', { name: 'Ver Empréstimos Ativos do Item' })).toHaveCount(0);
   });
 
-  test('envia fotos: obtém URL assinada e faz upload', async ({ page, loginAs }) => {
+  test('envia fotos pela API (upload multipart)', async ({ page, loginAs }) => {
     const api = await loginAs('ROLE_ADMIN');
     seed(api, []);
-    api.on('GET', '/items/storage/signed-url', () => ({ body: 'http://api.test/upload/foto.png' }));
-    await page.route('http://api.test/upload/**', (route) =>
-      route.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } }),
-    );
+    api.on('POST', '/items/storage/images', () => ({
+      status: 201,
+      body: { name: 'temp/1_foto.png', bucket: 'item', contentType: 'image/png' },
+    }));
     const crud = new CrudPage(page, 'item');
     await crud.goto();
 
@@ -337,7 +337,7 @@ test.describe('Itens (gestão) — criar e editar', () => {
       buffer: Buffer.from('iVBORw0KGgo=', 'base64'),
     });
 
-    await expect.poll(() => api.callsTo('GET', '/items/storage/signed-url').length).toBeGreaterThan(0);
+    await expect.poll(() => api.callsTo('POST', '/items/storage/images').length).toBe(1);
   });
 });
 
