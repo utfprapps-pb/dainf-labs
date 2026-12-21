@@ -21,6 +21,11 @@ spring:
     properties:
       org.hibernate.envers.store_data_at_delete: true
       org.hibernate.envers.global_with_modified_flag: true
+  servlet:
+    multipart:
+      # Upload de imagens de item passa pela API (não vai mais direto ao storage).
+      max-file-size: ${STORAGE_MAX_FILE_SIZE:10MB}
+      max-request-size: ${STORAGE_MAX_FILE_SIZE:10MB}
   mail:
     host: ${MAIL_HOST:smtp.gmail.com}
     port: ${MAIL_PORT:587}
@@ -43,14 +48,16 @@ jwt:
     expiration: ${TOKEN_REFRESH_EXPIRATION:2629746000} # 1 mes em ms
     secret: ${TOKEN_REFRESH_SECRET:Tkt0cQSzwU}
 
+
+# Storage S3-compatível (RustFS). Em produção a API acessa o RustFS pela rede
+# docker "web" (http://rustfs:9000); o navegador nunca acessa o bucket direto.
+# Sem credencial padrão: em dev use o .env (ver .env-example).
 storage:
-  url: ${MINIO_URL:http://localhost:9000}
-  bucket: ${MINIO_BUCKET:dainf-lab}
-  port: ${MINIO_PORT:9000}
-  secure: ${MINIO_SECURE:false}
+  url: ${RUSTFS_URL:http://localhost:9000}
+  bucket: ${RUSTFS_BUCKET:dainf-lab}
   access:
-    key: ${MINIO_ACCESS_KEY:admin}
-    secret: ${MINIO_SECRET_KEY:minio123}
+    key: ${RUSTFS_ACCESS_KEY:}
+    secret: ${RUSTFS_SECRET_KEY:}
 
 app:
   base-url: ${BASE_URL:http://localhost:4200}
