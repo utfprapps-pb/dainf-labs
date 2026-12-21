@@ -14,6 +14,15 @@ class StorageKeysTest {
         assertEquals("item/12/abc_foto da placa.jpg", StorageKeys.resolve("item", "12/abc_foto da placa.jpg"));
     }
 
+    @Test
+    void legacyFlatNamesLiveAtBucketRoot() {
+        assertNull(StorageKeys.folderFor("0a001dd51e6c47f891e64bdf479c876a.png", "item"));
+        assertEquals("0a001dd51e6c47f891e64bdf479c876a.png", StorageKeys.resolve(null, "0a001dd51e6c47f891e64bdf479c876a.png"));
+        assertEquals("item", StorageKeys.folderFor("4/abc_foto.webp", "item"));
+        assertEquals("item", StorageKeys.folderFor("temp/abc_foto.webp", "item"));
+        assertThrows(WarnException.class, () -> StorageKeys.folderFor("..", "item"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"", " ", "../secret", "temp/../../x", "/abs", "a//b", "a/", "a\\b", "./a", "a/\u0000b"})
     void rejectsNamesThatEscapeTheFolder(String name) {

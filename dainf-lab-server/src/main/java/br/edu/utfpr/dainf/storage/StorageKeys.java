@@ -24,9 +24,21 @@ public final class StorageKeys {
     private StorageKeys() {
     }
 
-    /** Monta "folder/objectName" depois de validar as duas partes. */
+    /**
+     * Monta "folder/objectName" depois de validar as duas partes. Com {@code folder}
+     * nulo, o objeto fica na raiz do bucket (imagens legadas, ver {@link #folderFor}).
+     */
     public static String resolve(String folder, String objectName) {
-        return validate(folder) + "/" + validate(objectName);
+        return folder == null ? validate(objectName) : validate(folder) + "/" + validate(objectName);
+    }
+
+    /**
+     * Pasta de uma imagem de item pelo nome salvo no banco. Imagens do sistema
+     * antigo (bucket "local" no banco) têm nome sem pasta ("abc123.png") e foram
+     * migradas para a raiz do bucket; as atuais ficam em "item/" ("temp/..." ou "{id}/...").
+     */
+    public static String folderFor(String imageName, String imageFolder) {
+        return validate(imageName).contains("/") ? imageFolder : null;
     }
 
     public static String validate(String name) {

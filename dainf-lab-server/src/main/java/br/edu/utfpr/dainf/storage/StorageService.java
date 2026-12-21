@@ -8,6 +8,7 @@ import java.io.InputStream;
  *
  * <p>{@code folder} é a pasta lógica dentro do bucket (ex.: "item") e
  * {@code objectName} o caminho relativo a ela (ex.: "temp/abc_foto.png").
+ * {@code folder} nulo aponta para a raiz do bucket (imagens legadas).
  */
 public interface StorageService {
 
