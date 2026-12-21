@@ -37,14 +37,40 @@ services:
       POSTGRES_PASSWORD: 5432
     profiles: ["infra"]
 
-  minio:
-    image: quay.io/minio/minio
-    container_name: dainf-lab-minio
-    command: server /data --console-address ":9001"
+  # Storage local (só dev). Mesmo produto da produção (server-config/minio/docker-compose-rustfs.yml).
+  # Chaves fixas de desenvolvimento: nunca use em servidor.
+  rustfs:
+    image: rustfs/rustfs:1.0.6
+    container_name: dainf-lab-rustfs
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
     environment:
-      MINIO_ROOT_USER: admin
-      MINIO_ROOT_PASSWORD: minio123
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    volumes:
+      - rustfs-data:/data
     profiles: ["infra"]
+
+  # Cria o bucket de dev (a API não cria bucket; em produção ele vem do console).
+  rustfs-init:
+    image: amazon/aws-cli:2.22.35
+    depends_on:
+      - rustfs
+    environment:
+      AWS_ACCESS_KEY_ID: rustfsadmin
+      AWS_SECRET_ACCESS_KEY: rustfsadmin
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        until aws --endpoint-url http://rustfs:9000 s3 ls >/dev/null 2>&1; do sleep 1; done;
+        aws --endpoint-url http://rustfs:9000 s3 mb s3://dainf-lab 2>/dev/null || true
+    profiles: ["infra"]
+
+volumes:
+  rustfs-data:
